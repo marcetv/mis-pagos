@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<title>Mis Pagos · Control de cuentas</title>
+<meta name="description" content="Controla fechas de corte, fechas límite y montos de tus pagos pendientes, con recordatorios configurables." />
+<meta name="theme-color" content="#1F4A42" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+<!-- Google Identity Services: sólo lo usa la integración opcional con Google
+     Calendar (calendar-sync.js). Carga en segundo plano (async/defer) y no
+     bloquea el resto de la app si no hay conexión. -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- Barra superior -->
+  <header class="app-bar">
+    <div class="app-bar__title">
+      <span class="app-bar__mark" aria-hidden="true">$</span>
+      <div>
+        <h1>Mis Pagos</h1>
+        <p id="resumenBarra" class="app-bar__subtitulo">Sin cuentas registradas</p>
+      </div>
+    </div>
+    <button id="btnAjustes" class="icon-btn" aria-label="Ajustes" title="Ajustes">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="3.2"/>
+        <path d="M19.4 12.9a7.6 7.6 0 0 0 0-1.8l2-1.5-2-3.5-2.4.7a7.6 7.6 0 0 0-1.6-.9L15 3.6h-6l-.4 2.3a7.6 7.6 0 0 0-1.6.9l-2.4-.7-2 3.5 2 1.5a7.6 7.6 0 0 0 0 1.8l-2 1.5 2 3.5 2.4-.7c.5.4 1 .7 1.6.9l.4 2.3h6l.4-2.3c.6-.2 1.1-.5 1.6-.9l2.4.7 2-3.5-2-1.5Z"/>
+      </svg>
+    </button>
+  </header>
+
+  <!-- Vista: lista de cuentas -->
+  <main id="vistaLista" class="vista">
+    <div id="filtrosLista" class="filtros-lista" hidden>
+      <select id="filtroCategoria" aria-label="Filtrar por identificador de cuenta">
+        <option value="todos">Todos los identificadores</option>
+      </select>
+      <select id="filtroTipoPago" aria-label="Filtrar por tipo de pago">
+        <option value="todos">Todos los tipos de pago</option>
+      </select>
+      <button type="button" id="btnLimpiarFiltros" class="btn-mini btn-mini--editar" hidden>Limpiar</button>
+    </div>
+
+    <div id="contadorEstados" class="chips-resumen" hidden>
+      <span class="chip chip--vencido"><b id="cVencido">0</b> vencido</span>
+      <span class="chip chip--urgente"><b id="cUrgente">0</b> urgente</span>
+      <span class="chip chip--proximo"><b id="cProximo">0</b> próximo</span>
+      <span class="chip chip--al_dia"><b id="cAlDia">0</b> al día</span>
+    </div>
+
+    <div id="listaCuentas" class="lista-cuentas"></div>
+
+    <div id="estadoVacio" class="estado-vacio" hidden>
+      <div class="estado-vacio__icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="3" y="5" width="18" height="15" rx="2.5"/>
+          <path d="M3 10h18"/>
+          <path d="M8 3v4M16 3v4"/>
+        </svg>
+      </div>
+      <h2>Registra tu primer pago</h2>
+      <p>Departamento, casa, gastos personales o un proyecto: agrega la cuenta y te recordamos la fecha de corte y el límite de pago.</p>
+    </div>
+  </main>
+
+  <!-- Vista: formulario de alta/edición -->
+  <section id="vistaFormulario" class="vista oculto">
+    <div class="vista-formulario__barra">
+      <button type="button" id="btnCerrarFormulario" class="icon-btn" aria-label="Cerrar">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <h2 id="tituloFormulario">Nueva cuenta</h2>
+      <button type="button" id="btnEliminarCuenta" class="icon-btn icon-btn--danger" aria-label="Eliminar" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-8 0 1 12.5A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.5L18 7"/></svg>
+      </button>
+    </div>
+
+    <form id="formCuenta" class="formulario">
+      <input type="hidden" id="cuentaId" />
+
+      <label class="campo">
+        <span>Identificador de cuenta</span>
+        <select id="categoria" required></select>
+      </label>
+
+      <div class="fila-nueva-categoria" id="filaNuevaCategoria" hidden>
+        <input type="text" id="nuevaCategoriaTexto" placeholder="Nombre del nuevo identificador" maxlength="40" />
+        <button type="button" id="btnNuevaCategoriaGuardar" class="btn-mini btn-mini--pagado">Agregar</button>
+        <button type="button" id="btnNuevaCategoriaCancelar" class="btn-mini btn-mini--editar">Cancelar</button>
+      </div>
+
+      <label class="campo">
+        <span>Nombre o alias de la cuenta (opcional)</span>
+        <input type="text" id="nombrePersonalizado" placeholder="Ej. Depto Roma Norte, Remodelación cocina" maxlength="60" />
+      </label>
+
+      <label class="campo">
+        <span>Descripción breve</span>
+        <input type="text" id="descripcion" placeholder="Ej. Recibo de luz, mensualidad de mantenimiento" maxlength="80" required />
+      </label>
+
+      <label class="campo">
+        <span>Tipo de pago o servicio</span>
+        <select id="tipoPago" required>
+          <option value="Luz">Luz</option>
+          <option value="Agua">Agua</option>
+          <option value="Gas">Gas</option>
+          <option value="Internet">Internet / Telefonía</option>
+          <option value="Renta o hipoteca">Renta o hipoteca</option>
+          <option value="Mantenimiento">Mantenimiento</option>
+          <option value="Predial">Predial</option>
+          <option value="Tarjeta de crédito">Tarjeta de crédito</option>
+          <option value="Seguro">Seguro</option>
+          <option value="Otro">Otro</option>
+        </select>
+      </label>
+
+      <label class="campo" id="campoTipoPagoOtro" hidden>
+        <span>Especifica el tipo de pago</span>
+        <input type="text" id="tipoPagoOtro" placeholder="Ej. Cuota escolar" maxlength="60" />
+      </label>
+
+      <div class="campo-doble">
+        <label class="campo">
+          <span>Día de corte</span>
+          <input type="number" id="fechaCorte" min="1" max="31" placeholder="Ej. 20" required inputmode="numeric" />
+        </label>
+        <label class="campo">
+          <span>Día límite de pago</span>
+          <input type="number" id="fechaLimite" min="1" max="31" placeholder="Ej. 5" required inputmode="numeric" />
+        </label>
+      </div>
+      <p class="ayuda">Si el límite cae antes que el corte en el número de día, se asume que es al mes siguiente.</p>
+
+      <label class="campo">
+        <span>Monto mensual (MXN)</span>
+        <input type="number" id="montoMensual" min="0" step="0.01" placeholder="Ej. 1850.00" required inputmode="decimal" />
+      </label>
+
+      <div class="separador-form">
+        <label class="switch-linea">
+          <span>Personalizar recordatorios de esta cuenta</span>
+          <input type="checkbox" id="notifPersonalizada" />
+        </label>
+      </div>
+
+      <div id="bloqueNotifPersonalizada" class="bloque-notif" hidden>
+        <!-- generado por JS: 3 filas (corte, recordatorio1, recordatorio2) -->
+      </div>
+
+      <div class="acciones-formulario">
+        <button type="button" id="btnCancelarFormulario" class="btn btn--fantasma">Cancelar</button>
+        <button type="submit" class="btn btn--primario">Guardar cuenta</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Vista: ajustes -->
+  <section id="vistaAjustes" class="vista oculto">
+    <div class="vista-formulario__barra">
+      <button type="button" id="btnCerrarAjustes" class="icon-btn" aria-label="Cerrar">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <h2>Ajustes</h2>
+      <span style="width:40px"></span>
+    </div>
+
+    <div class="ajustes-contenido">
+
+      <div class="tarjeta-ajuste">
+        <div class="tarjeta-ajuste__encabezado">
+          <h3>Notificaciones</h3>
+          <span id="estadoPermiso" class="estado-permiso">No activadas</span>
+        </div>
+        <p class="ayuda">Actívalas para recibir avisos de corte y de fecha límite directo en tu celular.</p>
+        <button type="button" id="btnActivarNotif" class="btn btn--primario btn--ancho">Activar notificaciones</button>
+      </div>
+
+      <div class="tarjeta-ajuste">
+        <h3>Identificadores de cuenta</h3>
+        <p class="ayuda">Renombra, agrega o elimina los identificadores que aparecen al dar de alta una cuenta (departamento, casa, proyectos, etc.).</p>
+        <div id="listaCategorias" class="lista-categorias"></div>
+        <div class="fila-nueva-categoria fila-nueva-categoria--ajustes">
+          <input type="text" id="ajustesNuevaCategoriaTexto" placeholder="Nuevo identificador, ej. Auto" maxlength="40" />
+          <button type="button" id="btnAjustesAgregarCategoria" class="btn-mini btn-mini--pagado">Agregar</button>
+        </div>
+      </div>
+
+      <div class="tarjeta-ajuste">
+        <h3>Recordatorios por defecto</h3>
+        <p class="ayuda">Se aplican a toda cuenta que no tenga recordatorios personalizados.</p>
+        <div id="bloqueNotifGlobal" class="bloque-notif"></div>
+      </div>
+
+      <div class="tarjeta-ajuste">
+        <h3>Chequeo en segundo plano</h3>
+        <p class="ayuda">
+          Mis Pagos siempre revisa las fechas al instante cuando abres la app — eso es 100% confiable.
+          Además, Chrome puede despertarla de vez en cuando para revisar sola, pero sólo si está instalada
+          y la usas seguido; aquí ves el estado real, no una promesa:
+        </p>
+
+        <div class="lista-diagnostico">
+          <div class="fila-diagnostico">
+            <span>App instalada</span>
+            <b id="diagInstalada" class="valor-diagnostico">Comprobando…</b>
+          </div>
+          <div class="fila-diagnostico">
+            <span>Chequeo automático en segundo plano</span>
+            <b id="diagBgSync" class="valor-diagnostico">Comprobando…</b>
+          </div>
+          <div class="fila-diagnostico">
+            <span>Almacenamiento persistente</span>
+            <b id="diagPersistente" class="valor-diagnostico">Comprobando…</b>
+          </div>
+          <div class="fila-diagnostico">
+            <span>Última revisión</span>
+            <b id="diagUltimaRevision" class="valor-diagnostico valor-diagnostico--neutro">Comprobando…</b>
+          </div>
+        </div>
+
+        <p class="ayuda">
+          Si el chequeo automático dice "Aún no concedido", no es un error: Chrome lo activa solo, con el
+          tiempo, para apps instaladas que se abren seguido. Mientras tanto, abrir la app al menos una vez
+          al día sigue siendo la forma segura de no perderte ningún aviso.
+        </p>
+
+        <button type="button" id="btnRevisarAhora" class="btn btn--fantasma btn--ancho">Revisar ahora</button>
+      </div>
+
+      <div class="tarjeta-ajuste">
+        <div class="tarjeta-ajuste__encabezado">
+          <h3>Recordatorios garantizados (Google Calendar)</h3>
+          <span id="estadoCalendar" class="estado-permiso">No conectado</span>
+        </div>
+        <p class="ayuda">
+          Crea un calendario dedicado ("Mis Pagos") en tu cuenta de Google, con un evento
+          recurrente por cada aviso activo. A partir de ahí, Google Calendar se encarga de
+          notificarte — ya no depende de que abras esta app ni de que Chrome la despierte en
+          segundo plano.
+        </p>
+        <p id="calendarUltimaSinc" class="ayuda valor-diagnostico--neutro" hidden></p>
+
+        <button type="button" id="btnConectarCalendar" class="btn btn--primario btn--ancho">Conectar con Google Calendar</button>
+
+        <div id="accionesCalendarConectado" class="acciones-formulario acciones-formulario--ajustes" hidden>
+          <button type="button" id="btnSincronizarCalendar" class="btn btn--fantasma btn--ancho">Sincronizar ahora</button>
+          <button type="button" id="btnDesconectarCalendar" class="btn btn--fantasma btn--ancho">Desconectar</button>
+        </div>
+
+        <p class="ayuda">
+          Dos límites a tener en cuenta: si marcas un pago como "Pagado" en la app, el aviso de
+          Calendar para ese mes de todas formas va a llegar — Calendar no sabe que ya pagaste,
+          así que bórralo ahí si no lo quieres ver ese ciclo. Y si un recordatorio cae en un día
+          29, 30 o 31, el día exacto puede variar un poco según cuántos días tenga el mes — la
+          app lo corrige sola cada vez que la abres.
+        </p>
+      </div>
+
+      <div class="tarjeta-ajuste">
+        <h3>Respaldo de datos</h3>
+        <p class="ayuda">Tus cuentas se guardan sólo en este celular. Exporta un respaldo de vez en cuando.</p>
+        <div class="acciones-formulario acciones-formulario--ajustes">
+          <button type="button" id="btnExportar" class="btn btn--fantasma btn--ancho">Exportar respaldo</button>
+          <button type="button" id="btnImportar" class="btn btn--fantasma btn--ancho">Importar respaldo</button>
+        </div>
+        <input type="file" id="inputImportar" accept="application/json" hidden />
+      </div>
+
+    </div>
+  </section>
+
+  <button id="btnAgregar" class="fab" aria-label="Agregar cuenta">
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <div id="toast" class="toast" hidden></div>
+</div>
+
+<script src="logic.js"></script>
+<script src="db.js"></script>
+<script src="calendar-sync.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
